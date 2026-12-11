@@ -126,6 +126,49 @@ class MockAsgiApplication:
 
 
 class TestHttpAsgiMiddleware(unittest.TestCase):
+    def test_response_without_headers(self):
+        async def app(scope, receive, send):
+            await send({"type": "http.response.start", "status": 201})
+            await send({"type": "http.response.body", "body": b"created"})
+
+        response = asyncio.run(
+            AsgiMiddleware(app).handle_async(self._generate_func_request()))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_body(), b"created")
+
+    def test_response_without_body(self):
+        async def app(scope, receive, send):
+            await receive()
+            await send({"type": "http.response.start", "status": 204,
+                        "headers": []})
+            await send({"type": "http.response.body"})
+            self.assertEqual(await asyncio.wait_for(receive(), 1),
+                             {"type": "http.disconnect"})
+
+        response = asyncio.run(
+            AsgiMiddleware(app).handle_async(self._generate_func_request()))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.get_body(), b"")
+
+    def test_response_chunks_with_omitted_body(self):
+        async def app(scope, receive, send):
+            await receive()
+            await send({"type": "http.response.start", "status": 200,
+                        "headers": [[b"x-test", b"preserved"]]})
+            await send({"type": "http.response.body", "body": b"first",
+                        "more_body": True})
+            await send({"type": "http.response.body", "more_body": True})
+            await send({"type": "http.response.body", "body": b"second",
+                        "more_body": True})
+            await send({"type": "http.response.body"})
+            self.assertEqual(await asyncio.wait_for(receive(), 1),
+                             {"type": "http.disconnect"})
+
+        response = asyncio.run(
+            AsgiMiddleware(app).handle_async(self._generate_func_request()))
+        self.assertEqual(response.get_body(), b"firstsecond")
+        self.assertEqual(response.headers["x-test"], "preserved")
+
     def _generate_func_request(
             self,
             method="POST",
