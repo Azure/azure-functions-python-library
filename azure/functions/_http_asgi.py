@@ -102,11 +102,11 @@ class AsgiResponse:
     def _handle_http_response_start(self, message: Dict[str, Any]):
         self._headers = Headers(
             [(k.decode(), v.decode())
-             for k, v in message["headers"]])
+             for k, v in message.get("headers", [])])
         self._status_code = message["status"]
 
     def _handle_http_response_body(self, message: Dict[str, Any]):
-        self._buffer.append(message["body"])
+        self._buffer.append(message.get("body", b""))
         self._has_received_response = not message.get("more_body", False)
         # XXX : Chunked bodies not supported, see
         # https://github.com/Azure/azure-functions-host/issues/4926
