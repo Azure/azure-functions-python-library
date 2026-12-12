@@ -66,6 +66,12 @@ class TestHttpWsgi(unittest.TestCase):
         environ = WsgiRequest(func_request).to_environ(error_buffer)
         self.assertEqual(environ['HTTP_X_MS_SITE_RESTRICTED_TOKEN'], 'xmsrt')
 
+    def test_request_preserves_semicolon_in_final_path_segment(self):
+        request = self._generate_func_request(url='https://example.com/products;v=2?q=1')
+        environ = WsgiRequest(request).to_environ(StringIO())
+        self.assertEqual(environ['PATH_INFO'], '/products;v=2')
+        self.assertEqual(environ['QUERY_STRING'], 'q=1')
+
     def test_request_has_no_query_param(self):
         func_request = self._generate_func_request(
             url="https://function.azurewebsites.net",
