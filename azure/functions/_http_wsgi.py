@@ -102,8 +102,11 @@ class WsgiRequest:
         }
         environ.update(self._http_environ)
 
-        # Ensure WSGI string fits in IOS-8859-1 code points
+        # Represent WSGI strings as ISO-8859-1 code points.
         for k, v in environ.items():
+            # WsgiRequest already decoded the unquoted path bytes as Latin-1.
+            if k == 'PATH_INFO' and type(self) is WsgiRequest:
+                continue
             if isinstance(v, (str,)):
                 environ[k] = wsgi_encoding_dance(v)
 

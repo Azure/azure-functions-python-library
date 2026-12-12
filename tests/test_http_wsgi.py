@@ -269,6 +269,16 @@ class TestHttpWsgi(unittest.TestCase):
 
         self.assertEqual(request.path_info, u'/Pippi L\u00c3\u00a5ngstrump')
 
+    def test_environ_preserves_path_bytes(self):
+        for path, expected in [
+            ('/caf%C3%A9', b'/caf\xc3\xa9'),
+            ('/%FF%20%252F', b'/\xff %2F'),
+        ]:
+            with self.subTest(path=path):
+                request = self._generate_func_request(url='http://example.com' + path)
+                environ = WsgiRequest(request).to_environ(StringIO())
+                self.assertEqual(environ['PATH_INFO'].encode('latin-1'), expected)
+
     def _generate_func_request(
             self,
             method="POST",
