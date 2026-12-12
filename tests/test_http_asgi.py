@@ -218,6 +218,18 @@ class TestHttpAsgiMiddleware(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_body(), test_body)
 
+    def test_middleware_preserves_raw_path(self):
+        app = MockAsgiApplication()
+        req = self._generate_func_request(
+            url='https://example.com/a%2Fb/caf%C3%A9;v=2?q=%2F'
+        )
+        asyncio.run(AsgiMiddleware(app).handle_async(req))
+
+        scope = app.received_scope
+        self.assertEqual(scope['path'], '/a/b/caf\u00e9;v=2')
+        self.assertEqual(scope['raw_path'], b'/a%2Fb/caf%C3%A9;v=2')
+        self.assertEqual(scope['query_string'], b'q=%2F')
+
     def test_middleware_calls_app_with_context(self):
         """Test if the middleware can be used by exposing the .handle method,
         specifically when the middleware is used as

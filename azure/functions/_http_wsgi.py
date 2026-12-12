@@ -6,7 +6,7 @@ import re
 from io import BytesIO, StringIO
 from os import linesep
 from typing import Dict, List, Optional, Any
-from urllib.parse import ParseResult, urlparse, unquote_to_bytes
+from urllib.parse import SplitResult, urlsplit, unquote_to_bytes
 from wsgiref.headers import Headers
 
 from ._abc import Context
@@ -24,7 +24,7 @@ class WsgiRequest:
     def __init__(self,
                  func_req: HttpRequest,
                  func_ctx: Optional[Context] = None):
-        url: ParseResult = urlparse(func_req.url)
+        url: SplitResult = urlsplit(func_req.url)
         func_req_body = func_req.get_body() or b''
 
         # Convert function request headers to lowercase header
@@ -35,8 +35,9 @@ class WsgiRequest:
         # Implement interfaces for PEP 3333 environ
         self.request_method = getattr(func_req, 'method', None)
         self.script_name = ''
+        self._raw_path = url.path
         self.path_info = (
-            unquote_to_bytes(getattr(url, 'path', None))  # type: ignore
+            unquote_to_bytes(self._raw_path)
             .decode('latin-1' if type(self) is WsgiRequest else 'utf-8')
         )
 
