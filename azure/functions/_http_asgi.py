@@ -6,7 +6,6 @@ import logging
 import asyncio
 from asyncio import Event, Queue
 from copy import copy
-from urllib.parse import ParseResult, urlparse
 from warnings import warn
 from wsgiref.headers import Headers
 
@@ -24,9 +23,8 @@ class AsgiRequest(WsgiRequest):
         self.asgi_version = ASGI_VERSION
         self.asgi_spec_version = ASGI_SPEC_VERSION
         self._headers = func_req.headers
-        url: ParseResult = urlparse(func_req.url)
-        self.asgi_url_scheme = url.scheme
         super().__init__(func_req, func_ctx)
+        self.asgi_url_scheme = self.wsgi_url_scheme
 
     def _get_encoded_http_headers(self) -> List[Tuple[bytes, bytes]]:
         return [(k.encode("utf8"), v.encode("utf8"))
@@ -38,10 +36,6 @@ class AsgiRequest(WsgiRequest):
         return None
 
     def to_asgi_http_scope(self, state: Optional[Dict] = None):
-        if self.path_info is not None:
-            _raw_path = self.path_info.encode("utf-8")
-        else:
-            _raw_path = b''
         if self.query_string is not None:
             _query_string = self.query_string.encode("utf-8")
         else:
@@ -55,7 +49,7 @@ class AsgiRequest(WsgiRequest):
             "method": self.request_method,
             "scheme": self.asgi_url_scheme,
             "path": self.path_info,
-            "raw_path": _raw_path,
+            "raw_path": self._raw_path.encode("utf-8"),
             "query_string": _query_string,
             "root_path": self.script_name,
             "headers": self._get_encoded_http_headers(),

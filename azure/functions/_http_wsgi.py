@@ -35,8 +35,9 @@ class WsgiRequest:
         # Implement interfaces for PEP 3333 environ
         self.request_method = getattr(func_req, 'method', None)
         self.script_name = ''
+        self._raw_path = url.path
         self.path_info = (
-            unquote_to_bytes(getattr(url, 'path', None))  # type: ignore
+            unquote_to_bytes(self._raw_path)
             .decode('latin-1' if type(self) is WsgiRequest else 'utf-8')
         )
 
