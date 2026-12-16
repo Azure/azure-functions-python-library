@@ -230,6 +230,24 @@ class TestHttpWsgi(unittest.TestCase):
         self.assertEqual(func_response.status_code, 200)
         self.assertEqual(func_response.get_body(), b'sample string')
 
+    def test_middleware_isolates_errors_between_requests(self):
+        message = 'first line\nsecond line\n'
+
+        def app(environ, start_response):
+            start_response('200 OK', [])
+            if environ['PATH_INFO'] == '/first':
+                environ['wsgi.errors'].write(message)
+            return [b'ok']
+
+        middleware = WsgiMiddleware(app)
+        first = self._generate_func_request(url='https://example.org/first')
+        second = self._generate_func_request(url='https://example.org/second')
+        with self.assertRaises(Exception) as caught:
+            middleware.handle(first)
+
+        self.assertEqual(middleware.handle(second).get_body(), b'ok')
+        self.assertEqual(str(caught.exception), message)
+
     def test_middleware_handle_with_server_error_status_code(self):
         """Test if the middleware can be used by exposing the .handle method,
         specifically when the middleware is used as

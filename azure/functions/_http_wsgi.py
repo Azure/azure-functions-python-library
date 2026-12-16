@@ -4,7 +4,6 @@ import logging
 import re
 
 from io import BytesIO, StringIO
-from os import linesep
 from typing import Dict, List, Optional, Any
 from urllib.parse import ParseResult, urlparse, unquote_to_bytes
 from wsgiref.headers import Headers
@@ -195,7 +194,6 @@ class WsgiMiddleware:
             self._usage_reported = True
 
         self._app = app
-        self._wsgi_error_buffer = StringIO()
         self.main = self._handle
 
     def handle(self, req: HttpRequest, context: Optional[Context] = None):
@@ -214,17 +212,15 @@ class WsgiMiddleware:
 
     def _handle(self, req, context):
         wsgi_request = WsgiRequest(req, context)
-        environ = wsgi_request.to_environ(self._wsgi_error_buffer)
+        error_buffer = StringIO()
+        environ = wsgi_request.to_environ(error_buffer)
         wsgi_response = WsgiResponse.from_app(self._app, environ)
-        self._handle_errors(wsgi_response)
+        self._handle_errors(wsgi_response, error_buffer)
         return wsgi_response.to_func_response()
 
-    def _handle_errors(self, wsgi_response):
-        if self._wsgi_error_buffer.tell() > 0:
-            self._wsgi_error_buffer.seek(0)
-            error_message = linesep.join(
-                self._wsgi_error_buffer.readline()
-            )
+    def _handle_errors(self, wsgi_response, error_buffer: StringIO):
+        error_message = error_buffer.getvalue()
+        if error_message:
             raise Exception(error_message)
 
         if wsgi_response._status_code >= 500:
