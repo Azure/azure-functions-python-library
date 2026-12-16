@@ -138,6 +138,17 @@ class TestMeta(unittest.TestCase):
         parsed = self._parse_timedelta('12:34:56')
         self.assertEqual(parsed.seconds, 12 * 3600 + 34 * 60 + 56)
 
+    def test_parse_timedelta_max_timespan(self):
+        parsed = self._parse_timedelta('10675199.02:48:05.4775807')
+        self.assertEqual(parsed, datetime.timedelta(
+            days=10675199, hours=2, minutes=48, seconds=5, microseconds=477580
+        ))
+
+    def test_parse_timedelta_invalid_timespan(self):
+        for value in ('1.24:00:00', '00:00:00.12345678', '1.02:03:04extra'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self._parse_timedelta(value)
+
     def test_parse_utc_datetime_failure(self):
         malformed_utc = '2018-12-12X03:16:34.219289Z'
         with self.assertRaises(ValueError) as context:

@@ -273,6 +273,31 @@ class TestServiceBus(unittest.TestCase):
         # User property should always be available
         self.assertEqual(msg.user_properties['UserId'], 1)
 
+    def test_servicebus_multiday_time_to_live(self):
+        metadata = self._generate_single_trigger_metadata()
+        metadata['TimeToLive'] = meta.Datum('14.00:00:00', 'string')
+        msg = azf_sb.ServiceBusMessageInConverter.decode(
+            data=self._generate_single_servicebus_data(),
+            trigger_metadata=metadata
+        )
+        self.assertEqual(msg.time_to_live, timedelta(days=14))
+
+    def test_batch_servicebus_timespan_time_to_live(self):
+        metadata = self._generate_multiple_trigger_metadata()
+        metadata['TimeToLiveArray'] = meta.Datum(
+            CollectionString(['1.02:03:04.1234567', '00:00:00.5', '00:00:00']),
+            'collection_string'
+        )
+        messages = azf_sb.ServiceBusMessageInConverter.decode(
+            data=self._generate_multiple_service_bus_data(),
+            trigger_metadata=metadata
+        )
+        self.assertEqual([msg.time_to_live for msg in messages], [
+            timedelta(days=1, hours=2, minutes=3, seconds=4, microseconds=123456),
+            timedelta(milliseconds=500),
+            timedelta(0)
+        ])
+
     def test_servicebus_properties(self):
         # SystemProperties in metadata should propagate to class properties
         msg = azf_sb.ServiceBusMessageInConverter.decode(
