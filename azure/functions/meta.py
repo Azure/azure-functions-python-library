@@ -352,6 +352,7 @@ class _BaseConverter(metaclass=_ConverterMeta, binding=None):
         1. HH:MM:SS (e.g. 12:34:56)
         2. MM:SS (e.g. 34:56)
         3. Pure integer as seconds (e.g. 5819)
+        4. Nonnegative .NET TimeSpan with days or fractions (e.g. 1.02:03:04.5)
 
         Parameters
         ----------
@@ -369,6 +370,14 @@ class _BaseConverter(metaclass=_ConverterMeta, binding=None):
             element.
         """
 
+        # Service Bus TimeToLive can use the .NET constant TimeSpan format.
+        # Keep the clock validation below and truncate ticks to microseconds.
+        span = re.fullmatch(
+            r'(?:(\d{1,8})\.)?(\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?',
+            timedelta_str
+        )
+        days, clock, fraction = span.groups() if span else (None, timedelta_str, None)
+
         timedelta_formats = [
             '%H:%M:%S',
             '%M:%S',
@@ -376,11 +385,16 @@ class _BaseConverter(metaclass=_ConverterMeta, binding=None):
         ]
 
         td, _, excpt = try_parse_timedelta_with_formats(
-            timedelta_str, timedelta_formats)
+            clock, timedelta_formats)
 
-        if td is not None:
-            return td, None
-        return None, excpt
+        if td is None:
+            return None, excpt
+        if days or fraction:
+            td += datetime.timedelta(
+                days=int(days or 0),
+                microseconds=int((fraction or '')[:6].ljust(6, '0'))
+            )
+        return td, None
 
 
 class InConverter(_BaseConverter, binding=None):
