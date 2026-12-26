@@ -14,8 +14,11 @@ from ._abc import Context
 from ._http import HttpRequest, HttpResponse
 from ._http_wsgi import WsgiRequest
 
+# Preserve the original value exposed under the dotted "asgi.version" key.
 ASGI_VERSION = "2.1"
+ASGI_INTERFACE_VERSION = "3.0"
 ASGI_SPEC_VERSION = "2.1"
+LIFESPAN_SPEC_VERSION = "2.0"
 
 
 class AsgiRequest(WsgiRequest):
@@ -49,6 +52,10 @@ class AsgiRequest(WsgiRequest):
 
         return {
             "type": "http",
+            "asgi": {
+                "version": ASGI_INTERFACE_VERSION,
+                "spec_version": self.asgi_spec_version,
+            },
             "asgi.version": self.asgi_version,
             "asgi.spec_version": self.asgi_spec_version,
             "http_version": "1.1",
@@ -251,6 +258,10 @@ class AsgiMiddleware:
     async def _lifespan_main(self):
         scope = {
             "type": "lifespan",
+            "asgi": {
+                "version": ASGI_INTERFACE_VERSION,
+                "spec_version": LIFESPAN_SPEC_VERSION,
+            },
             "asgi.version": ASGI_VERSION,
             "asgi.spec_version": ASGI_SPEC_VERSION,
             "state": self.state,

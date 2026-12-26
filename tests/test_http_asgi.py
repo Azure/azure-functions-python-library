@@ -29,7 +29,7 @@ class MockAsgiApplication:
     async def __call__(self, scope, receive, send):
         self.received_scope = scope
 
-        # Verify against ASGI specification
+        # Keep the original dotted keys available for existing applications.
         assert scope['asgi.spec_version'] in ['2.0', '2.1']
         assert isinstance(scope['asgi.spec_version'], str)
 
@@ -214,6 +214,9 @@ class TestHttpAsgiMiddleware(unittest.TestCase):
         req = self._generate_func_request(url="http://a.b.com")
         response = AsgiMiddleware(app).handle(req)
 
+        self.assertEqual(app.received_scope["asgi"]["version"], "3.0")
+        self.assertEqual(app.received_scope["asgi"]["spec_version"], "2.1")
+
         # Verify asserted
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_body(), test_body)
@@ -288,6 +291,8 @@ class TestHttpAsgiMiddleware(unittest.TestCase):
             assert mock_app.shutdown_called
 
         asyncio.run(run_test())
+        self.assertEqual(mock_app.received_scope["asgi"]["version"], "3.0")
+        self.assertEqual(mock_app.received_scope["asgi"]["spec_version"], "2.0")
 
     def test_function_app_lifecycle_events_with_failures(self):
         apps = [
