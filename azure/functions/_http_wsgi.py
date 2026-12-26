@@ -151,7 +151,8 @@ class WsgiResponse:
     @classmethod
     def from_app(cls, app, environ) -> 'WsgiResponse':
         res = cls()
-        res._buffer = [x or b'' for x in app(environ, res._start_response)]
+        # The application may already have written part of the response.
+        res._buffer.extend(x or b'' for x in app(environ, res._start_response))
         return res
 
     def to_func_response(self) -> HttpResponse:
@@ -169,6 +170,7 @@ class WsgiResponse:
         self._status = status
         self._headers = Headers(response_headers)  # type: ignore
         self._status_code = int(self._status.split(' ')[0])  # 200 OK
+        return self._buffer.append
 
 
 class WsgiMiddleware:
