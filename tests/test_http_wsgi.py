@@ -218,6 +218,27 @@ class TestHttpWsgi(unittest.TestCase):
 
         self.assertEqual(e.exception.message, 'wsgi excpt')
 
+    def test_middleware_write_only(self):
+        def app(environ, start_response):
+            write = start_response('201 Created', [('X-Test', 'write')])
+            write(b'first')
+            write(b' second')
+            return []
+
+        response = WsgiMiddleware(app).handle(self._generate_func_request())
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.headers['X-Test'], 'write')
+        self.assertEqual(response.get_body(), b'first second')
+
+    def test_middleware_write_before_iterable(self):
+        def app(environ, start_response):
+            write = start_response('200 OK', [])
+            write(b'prefix:')
+            return iter([b'one', b'', b'two'])
+
+        response = WsgiMiddleware(app).handle(self._generate_func_request())
+        self.assertEqual(response.get_body(), b'prefix:onetwo')
+
     def test_middleware_handle(self):
         """Test if the middleware can be used by exposing the .handle method,
         specifically when the middleware is used as
