@@ -648,6 +648,24 @@ class TestFunctionApp(unittest.TestCase):
         self.assertEqual(self.func_app.app_script_file, "function_app.py")
         self.assertEqual(self.func_app.get_functions(), [])
 
+    def test_get_functions_can_be_called_repeatedly(self):
+        @self.func_app.route(route="first")
+        def first(req):
+            return "first"
+
+        for _ in range(2):
+            functions = self.func_app.get_functions()
+            self.assertEqual([f.get_function_name() for f in functions],
+                             ["first"])
+
+        @self.func_app.route(route="second")
+        def second(req):
+            return "second"
+
+        functions = self.func_app.get_functions()
+        self.assertEqual([f.get_function_name() for f in functions],
+                         ["first", "second"])
+
     def test_invalid_decorated_type(self):
         with self.assertRaises(ValueError) as err:
             self.func_app._validate_type(object())
@@ -1043,6 +1061,17 @@ class TestFunctionApp(unittest.TestCase):
 
 
 class TestFunctionRegister(unittest.TestCase):
+    def test_failed_validation_does_not_affect_next_pass(self):
+        def dummy():
+            return "dummy"
+
+        func = Function(dummy, "dummy.py")
+        fr = FunctionRegister(auth_level="ANONYMOUS")
+        with self.assertRaisesRegex(ValueError, "unique function name"):
+            fr.validate_function_names([func, func])
+        fr.validate_function_names([func])
+        self.assertEqual(fr.functions_bindings, {"dummy": True})
+
     def test_validate_empty_dict(self):
         def dummy():
             return "dummy"

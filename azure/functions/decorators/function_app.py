@@ -4525,18 +4525,18 @@ class FunctionRegister(DecoratorApi, HttpFunctionsAuthLevelMixin, ABC):
         :param functions: A list of :class:`Function` objects to validate.
         :raises ValueError: If any function name is duplicated.
         """
-        if not self.functions_bindings:
-            self.functions_bindings = {}
+        functions_bindings = {}
         for function in functions:
             function_name = function.get_function_name()
-            if function_name in self.functions_bindings:
+            if function_name in functions_bindings:
                 raise ValueError(
                     f"Function {function_name} does not have a unique"
                     f" function name. Please change @app.function_name() or"
                     f" the function method name to be unique.")
             # The value of the key doesn't matter. We're using a dict for
             # faster lookup times.
-            self.functions_bindings[function_name] = True
+            functions_bindings[function_name] = True
+        self.functions_bindings = functions_bindings
 
     def register_functions(self, function_container: DecoratorApi) -> None:
         """
