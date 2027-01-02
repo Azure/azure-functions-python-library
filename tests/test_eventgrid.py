@@ -171,6 +171,19 @@ class MyTestCase(unittest.TestCase):
         self.assertIsNotNone(event.get_json())
         self.assertEqual(event.get_json().get("key"), "value")
 
+    def test_cloudevent_decode_with_time_offset(self):
+        for timestamp, expected in (
+            ("2026-01-01t23:45:00z", "2026-01-01T23:45:00+00:00"),
+            ("2026-01-02T05:15:00+05:30", "2026-01-01T23:45:00+00:00"),
+            ("2026-01-01T20:15:00.1234567-03:30",
+             "2026-01-01T23:45:00.123456+00:00"),
+        ):
+            with self.subTest(timestamp=timestamp):
+                event = azf_event_grid.EventGridEventInConverter.decode(
+                    self._generate_single_cloudevent_datum(time=timestamp),
+                    trigger_metadata=None)
+                self.assertEqual(event.time.isoformat(), expected)
+
     def test_cloudevent_decode_with_null_data(self):
         event = azf_event_grid.EventGridEventInConverter.decode(
             data=self._generate_single_cloudevent_datum(with_data=False),
@@ -199,13 +212,14 @@ class MyTestCase(unittest.TestCase):
 
     @staticmethod
     def _generate_single_cloudevent_datum(with_data=True,
-                                          with_extensions=False):
+                                          with_extensions=False,
+                                          time="2018-04-05T17:31:00Z"):
         payload = {
             "specversion": "1.0",
             "type": "com.example.type",
             "source": "/mycontext/subcontext",
             "id": "A234-1234-1234",
-            "time": "2018-04-05T17:31:00Z",
+            "time": time,
             "subject": "mysubject",
             "datacontenttype": "application/json",
         }
