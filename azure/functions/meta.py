@@ -226,21 +226,19 @@ class _BaseConverter(metaclass=_ConverterMeta, binding=None):
         if not datetime_str:
             return None
 
-        too_fractional = re.match(
-            r'(.*\.\d{6})(\d+)(Z|[\+|-]\d{1,2}:\d{1,2}){0,1}', datetime_str)
-
-        if too_fractional:
-            # The supplied value contains seven digits in the
-            # fractional second part, whereas Python expects
-            # a maxium of six, so strip it.
-            # https://github.com/Azure/azure-functions-python-worker/issues/269
-            datetime_str = too_fractional.group(1) + (
-                too_fractional.group(3) or '')
+        # .NET timestamps can have seven fractional digits; keep the offset
+        # intact when trimming to Python's microsecond precision.
+        datetime_str = re.sub(r'(\.\d{6})\d+', r'\1', datetime_str, count=1)
 
         # Try parse time
         utc_time, utc_time_error = cls._parse_datetime_utc(datetime_str)
         if not utc_time_error and utc_time:
-            return utc_time.replace(tzinfo=datetime.timezone.utc)
+            try:
+                return utc_time.astimezone(datetime.timezone.utc)
+            except OverflowError as exc:
+                raise ValueError(
+                    f'datetime outside the UTC range: {datetime_str!r}'
+                ) from exc
 
         local_time, local_time_error = cls._parse_datetime_local(datetime_str)
         if not local_time_error and local_time:
@@ -280,22 +278,16 @@ class _BaseConverter(metaclass=_ConverterMeta, binding=None):
         datetime_str: str
     ) -> Tuple[Optional[datetime.datetime], Optional[Exception]]:
 
-        # UTC ISO 8601 assumed
-        # 2018-08-07T23:17:57.461050Z
-        utc_formats = [
-            '%Y-%m-%dT%H:%M:%S+00:00',
-            '%Y-%m-%dT%H:%M:%S-00:00',
-            '%Y-%m-%dT%H:%M:%S.%f+00:00',
-            '%Y-%m-%dT%H:%M:%S.%f-00:00',
-            '%Y-%m-%dT%H:%M:%SZ',
-            '%Y-%m-%dT%H:%M:%S.%fZ',
+        if datetime_str.endswith(('Z', 'z')):
+            datetime_str = datetime_str[:-1] + 'Z'
+        elif not re.search(r'[+-]\d{2}:\d{2}\Z', datetime_str):
+            return None, ValueError(f'expected a UTC offset in {datetime_str!r}')
 
-            '%m/%d/%Y %H:%M:%SZ',
-            '%m/%d/%Y %H:%M:%S.%fZ',
-            '%m/%d/%Y %H:%M:%S+00:00',
-            '%m/%d/%Y %H:%M:%S-00:00',
-            '%m/%d/%Y %H:%M:%S.%f+00:00',
-            '%m/%d/%Y %H:%M:%S.%f-00:00',
+        utc_formats = [
+            '%Y-%m-%dT%H:%M:%S%z',
+            '%Y-%m-%dT%H:%M:%S.%f%z',
+            '%m/%d/%Y %H:%M:%S%z',
+            '%m/%d/%Y %H:%M:%S.%f%z',
         ]
 
         dt, _, excpt = try_parse_datetime_with_formats(

@@ -139,11 +139,16 @@ class TestMeta(unittest.TestCase):
         self.assertEqual(parsed.seconds, 12 * 3600 + 34 * 60 + 56)
 
     def test_parse_utc_datetime_failure(self):
-        malformed_utc = '2018-12-12X03:16:34.219289Z'
-        with self.assertRaises(ValueError) as context:
-            self._parse_datetime(malformed_utc)
-
-        self.assertIn(malformed_utc, str(context.exception))
+        for malformed_utc in (
+            '2018-12-12X03:16:34.219289Z',
+            '2018-12-12T03:16:34+0530',
+            '2018-12-12T03:16:34+05:30:15',
+            '0001-01-01T00:00:00+05:30',
+        ):
+            with self.subTest(malformed_utc=malformed_utc):
+                with self.assertRaises(ValueError) as context:
+                    self._parse_datetime(malformed_utc)
+                self.assertIn(malformed_utc, str(context.exception))
 
     def test_parse_local_datetime_failure(self):
         malformed_local = '2018-12-12X03:16:34.219289'
